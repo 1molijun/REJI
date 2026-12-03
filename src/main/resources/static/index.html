@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>瑞吉外卖 - 注册登录演示</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { text-align: center; color: #333; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 10px 20px; background: #fff; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; }
+        .tab.active { background: #1890ff; color: #fff; border-color: #1890ff; }
+        .panel { display: none; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .panel.active { display: block; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #666; font-size: 14px; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        button { padding: 10px 20px; background: #1890ff; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        button:hover { background: #40a9ff; }
+        button.small { padding: 8px 12px; background: #52c41a; font-size: 12px; }
+        button.small:hover { background: #73d13d; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .row { display: flex; gap: 10px; align-items: flex-end; }
+        .row .form-group { flex: 1; }
+        .result { margin-top: 20px; padding: 15px; background: #f0f2f5; border-radius: 4px; font-family: monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; min-height: 40px; }
+        .result.ok { background: #f6ffed; border: 1px solid #b7eb8f; }
+        .result.err { background: #fff2f0; border: 1px solid #ffccc7; }
+        .token-box { margin-top: 10px; padding: 8px 12px; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; font-size: 12px; word-break: break-all; }
+        .pwd-hint { font-size: 12px; color: #999; margin-top: 4px; }
+        .pwd-strength { font-size: 12px; margin-top: 4px; font-weight: bold; }
+        .pwd-strength.weak { color: #ff4d4f; }
+        .pwd-strength.medium { color: #faad14; }
+        .pwd-strength.strong { color: #52c41a; }
+        .alert { padding: 10px 15px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; }
+        .alert.info { background: #e6f7ff; border: 1px solid #91d5ff; color: #1890ff; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🍔 瑞吉外卖 - 注册登录演示</h1>
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('admin')">管理端登录</div>
+        <div class="tab" onclick="switchTab('user')">用户端登录/注册</div>
+        <div class="tab" onclick="switchTab('addEmp')">新增员工(设密码)</div>
+        <div class="tab" onclick="switchTab('changePwd')">修改密码</div>
+        <div class="tab" onclick="switchTab('info')">查看登录信息</div>
+    </div>
+
+    <!-- 管理端登录 -->
+    <div id="panel-admin" class="panel active">
+        <div class="form-group">
+            <label>账号</label>
+            <input id="adminUser" value="admin" placeholder="admin / manager">
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input id="adminPwd" value="123456" type="password">
+        </div>
+        <button onclick="adminLogin()">登录</button>
+        <div id="adminResult" class="result">点击登录查看结果...</div>
+    </div>
+
+    <!-- 用户端 -->
+    <div id="panel-user" class="panel">
+        <div class="alert info">用户端注册无需密码，手机号+验证码首次登录即自动注册</div>
+        <div class="row">
+            <div class="form-group">
+                <label>手机号</label>
+                <input id="userPhone" value="13800001111" placeholder="11位手机号">
+            </div>
+            <button class="small" onclick="sendCode()">发送验证码</button>
+        </div>
+        <div class="form-group">
+            <label>验证码（请看控制台输出）</label>
+            <input id="userCode" placeholder="输入控制台打印的6位验证码">
+        </div>
+        <button onclick="userLogin()">登录 / 注册</button>
+        <div id="userResult" class="result">首次登录自动注册，再次登录为老用户...</div>
+    </div>
+
+    <!-- 新增员工（设密码） -->
+    <div id="panel-addEmp" class="panel">
+        <div class="alert info">需要先在「管理端登录」拿到 token，密码要求：大小写字母+数字+特殊字符+长度≥8</div>
+        <div class="form-group">
+            <label>登录账号</label>
+            <input id="empUsername" placeholder="如 zhangsan">
+        </div>
+        <div class="form-group">
+            <label>姓名</label>
+            <input id="empName" placeholder="如 张三">
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input id="empPassword" type="password" placeholder="如 Abc12345!" oninput="checkStrength(this, 'empStrength')">
+            <div class="pwd-hint">要求：大写字母 + 小写字母 + 数字 + 特殊字符 + 长度≥8</div>
+            <div id="empStrength" class="pwd-strength"></div>
+        </div>
+        <div class="form-group">
+            <label>手机号</label>
+            <input id="empPhone" placeholder="如 13800000003">
+        </div>
+        <div class="form-group">
+            <label>角色</label>
+            <input id="empRole" value="EMPLOYEE" placeholder="ADMIN 或 EMPLOYEE">
+        </div>
+        <button onclick="addEmployee()">创建账号</button>
+        <div id="addEmpResult" class="result">填写信息后点击创建，密码不合规会报错...</div>
+    </div>
+
+    <!-- 修改密码 -->
+    <div id="panel-changePwd" class="panel">
+        <div class="alert info">需要先在「管理端登录」拿到 token，新密码要求：大小写字母+数字+特殊字符+长度≥8</div>
+        <div class="form-group">
+            <label>原密码</label>
+            <input id="oldPwd" type="password" placeholder="当前登录账号的密码">
+        </div>
+        <div class="form-group">
+            <label>新密码</label>
+            <input id="newPwd" type="password" placeholder="如 Abc12345!" oninput="checkStrength(this, 'newStrength')">
+            <div class="pwd-hint">要求：大写字母 + 小写字母 + 数字 + 特殊字符 + 长度≥8</div>
+            <div id="newStrength" class="pwd-strength"></div>
+        </div>
+        <button onclick="changePassword()">修改密码</button>
+        <div id="changePwdResult" class="result">修改成功后需要重新登录...</div>
+    </div>
+
+    <!-- 信息 -->
+    <div id="panel-info" class="panel">
+        <button onclick="getAdminInfo()">查询管理端当前用户</button>
+        <button onclick="getUserInfo()">查询用户端当前用户</button>
+        <div id="infoResult" class="result">需要先登录获取 token...</div>
+    </div>
+
+    <div id="tokenBox" class="token-box" style="display:none">
+        <b>当前 Token：</b><span id="tokenText"></span>
+    </div>
+</div>
+
+<script>
+const HOST = "http://localhost:8090";
+let adminToken = "", userToken = "";
+const SPECIAL = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~";
+
+function switchTab(name) {
+    const tabs = ['admin','user','addEmp','changePwd','info'];
+    document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', tabs[i] === name);
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+}
+
+function show(el, data, ok) {
+    el.className = 'result ' + (ok ? 'ok' : 'err');
+    el.textContent = JSON.stringify(data, null, 2);
+}
+
+function showToken(token) {
+    document.getElementById('tokenText').textContent = token;
+    document.getElementById('tokenBox').style.display = 'block';
+}
+
+function checkStrength(input, elId) {
+    const v = input.value;
+    const el = document.getElementById(elId);
+    if (!v) { el.textContent = ''; return; }
+    let score = 0;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v)) score++;
+    if (/[a-z]/.test(v)) score++;
+    if (/[0-9]/.test(v)) score++;
+    if (v.split('').some(c => SPECIAL.includes(c))) score++;
+    if (score <= 2) { el.className = 'pwd-strength weak'; el.textContent = '弱密码 ✗（缺条件）'; }
+    else if (score <= 4) { el.className = 'pwd-strength medium'; el.textContent = '中密码（还差条件）'; }
+    else { el.className = 'pwd-strength strong'; el.textContent = '强密码 ✓ 满足所有要求'; }
+}
+
+// 管理端登录
+async function adminLogin() {
+    const body = {
+        username: document.getElementById('adminUser').value,
+        password: document.getElementById('adminPwd').value
+    };
+    try {
+        const res = await fetch(HOST + "/admin/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.code === 1) {
+            adminToken = data.data.token;
+            showToken(adminToken);
+        }
+        show(document.getElementById('adminResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('adminResult'), {error: e.message}, false);
+    }
+}
+
+// 发送验证码
+async function sendCode() {
+    const phone = document.getElementById('userPhone').value;
+    try {
+        const res = await fetch(HOST + "/user/sendCode?phone=" + phone, {method: "POST"});
+        const data = await res.json();
+        show(document.getElementById('userResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('userResult'), {error: e.message}, false);
+    }
+}
+
+// 用户端登录/注册
+async function userLogin() {
+    const body = {
+        phone: document.getElementById('userPhone').value,
+        code: document.getElementById('userCode').value
+    };
+    try {
+        const res = await fetch(HOST + "/user/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.code === 1) {
+            userToken = data.data.token;
+            showToken(userToken);
+        }
+        show(document.getElementById('userResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('userResult'), {error: e.message}, false);
+    }
+}
+
+// 新增员工
+async function addEmployee() {
+    if (!adminToken) {
+        show(document.getElementById('addEmpResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    const body = {
+        username: document.getElementById('empUsername').value,
+        name: document.getElementById('empName').value,
+        password: document.getElementById('empPassword').value,
+        phone: document.getElementById('empPhone').value,
+        role: document.getElementById('empRole').value
+    };
+    try {
+        const res = await fetch(HOST + "/admin/employee", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "token": adminToken},
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        show(document.getElementById('addEmpResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('addEmpResult'), {error: e.message}, false);
+    }
+}
+
+// 修改密码
+async function changePassword() {
+    if (!adminToken) {
+        show(document.getElementById('changePwdResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    const body = {
+        oldPassword: document.getElementById('oldPwd').value,
+        newPassword: document.getElementById('newPwd').value
+    };
+    try {
+        const res = await fetch(HOST + "/admin/password", {
+            method: "PUT",
+            headers: {"Content-Type": "application/json", "token": adminToken},
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        show(document.getElementById('changePwdResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('changePwdResult'), {error: e.message}, false);
+    }
+}
+
+// 查询管理端信息
+async function getAdminInfo() {
+    try {
+        const res = await fetch(HOST + "/admin/info", {headers: {token: adminToken}});
+        const data = await res.json();
+        show(document.getElementById('infoResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('infoResult'), {error: e.message}, false);
+    }
+}
+
+// 查询用户端信息
+async function getUserInfo() {
+    try {
+        const res = await fetch(HOST + "/user/info", {headers: {token: userToken}});
+        const data = await res.json();
+        show(document.getElementById('infoResult'), data, data.code === 1);
+    } catch (e) {
+        show(document.getElementById('infoResult'), {error: e.message}, false);
+    }
+}
+</script>
+</body>
+</html>

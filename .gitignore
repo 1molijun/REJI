@@ -1,0 +1,36 @@
+# Maven
+target/
+*.jar
+*.war
+*.ear
+
+# IDE - IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# IDE - Eclipse
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Maven Wrapper 下载的 Maven（可选保留）
+.mvn/wrapper/maven-wrapper.jar
+
+# 教学参考源码（不应上传）
+.reference_source/
+
+# CodeArts 内部目录
+.arts/
+.codeartsdoer/
+.merkle-snapshot.json
