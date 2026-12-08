@@ -3,6 +3,7 @@ package com.shiguang.takeout.service;
 import com.shiguang.takeout.common.BusinessException;
 import com.shiguang.takeout.common.JwtUtil;
 import com.shiguang.takeout.common.PasswordValidator;
+import com.shiguang.takeout.common.ResultCode;
 import com.shiguang.takeout.dto.AdminLoginDTO;
 import com.shiguang.takeout.dto.PasswordDTO;
 import com.shiguang.takeout.entity.Employee;
@@ -48,12 +49,12 @@ public class EmployeeService {
         Employee employee = employeeMapper.getByUsername(username);
         if (employee == null) {
             recordFail(username);
-            throw new BusinessException("账号或密码错误");
+            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
         }
 
         if (!passwordEncoder.matches(dto.getPassword(), employee.getPassword())) {
             recordFail(username);
-            throw new BusinessException("账号或密码错误");
+            throw new BusinessException(ResultCode.PASSWORD_ERROR, "账号或密码错误");
         }
 
         if (employee.getStatus() != null && employee.getStatus() == 0) {
