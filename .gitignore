@@ -34,3 +34,4 @@ logs/
 .arts/
 .codeartsdoer/
 .merkle-snapshot.json
+.ssh/
