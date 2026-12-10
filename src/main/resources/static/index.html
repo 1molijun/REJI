@@ -45,6 +45,7 @@
         <div class="tab" onclick="switchTab('addEmp')">新增员工(设密码)</div>
         <div class="tab" onclick="switchTab('changePwd')">修改密码</div>
         <div class="tab" onclick="switchTab('info')">查看登录信息</div>
+        <div class="tab" onclick="switchTab('getById')">按ID查账号</div>
     </div>
 
     <!-- 管理端登录 -->
@@ -132,6 +133,19 @@
         <div id="infoResult" class="result">需要先登录获取 token...</div>
     </div>
 
+    <!-- 按ID查账号 -->
+    <div id="panel-getById" class="panel">
+        <div class="alert info">需要先在「管理端登录」拿到 token，输入员工ID查询账号信息</div>
+        <div class="row">
+            <div class="form-group">
+                <label>员工ID</label>
+                <input id="queryId" value="1" placeholder="如 1, 2, 3...">
+            </div>
+            <button onclick="getById()">查询</button>
+        </div>
+        <div id="getByIdResult" class="result">输入ID点查询，不存在的ID返回data=null...</div>
+    </div>
+
     <div id="tokenBox" class="token-box" style="display:none">
         <b>当前 Token：</b><span id="tokenText"></span>
     </div>
@@ -143,7 +157,7 @@ let adminToken = "", userToken = "";
 const SPECIAL = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~";
 
 function switchTab(name) {
-    const tabs = ['admin','user','addEmp','changePwd','info'];
+    const tabs = ['admin','user','addEmp','changePwd','info','getById'];
     document.querySelectorAll('.tab').forEach((t, i) => {
         t.classList.toggle('active', tabs[i] === name);
     });
@@ -189,11 +203,11 @@ async function adminLogin() {
             body: JSON.stringify(body)
         });
         const data = await res.json();
-        if (data.code === 1) {
+        if (data.code === 200) {
             adminToken = data.data.token;
             showToken(adminToken);
         }
-        show(document.getElementById('adminResult'), data, data.code === 1);
+        show(document.getElementById('adminResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('adminResult'), {error: e.message}, false);
     }
@@ -205,7 +219,7 @@ async function sendCode() {
     try {
         const res = await fetch(HOST + "/user/sendCode?phone=" + phone, {method: "POST"});
         const data = await res.json();
-        show(document.getElementById('userResult'), data, data.code === 1);
+        show(document.getElementById('userResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('userResult'), {error: e.message}, false);
     }
@@ -224,11 +238,11 @@ async function userLogin() {
             body: JSON.stringify(body)
         });
         const data = await res.json();
-        if (data.code === 1) {
+        if (data.code === 200) {
             userToken = data.data.token;
             showToken(userToken);
         }
-        show(document.getElementById('userResult'), data, data.code === 1);
+        show(document.getElementById('userResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('userResult'), {error: e.message}, false);
     }
@@ -254,7 +268,7 @@ async function addEmployee() {
             body: JSON.stringify(body)
         });
         const data = await res.json();
-        show(document.getElementById('addEmpResult'), data, data.code === 1);
+        show(document.getElementById('addEmpResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('addEmpResult'), {error: e.message}, false);
     }
@@ -277,7 +291,7 @@ async function changePassword() {
             body: JSON.stringify(body)
         });
         const data = await res.json();
-        show(document.getElementById('changePwdResult'), data, data.code === 1);
+        show(document.getElementById('changePwdResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('changePwdResult'), {error: e.message}, false);
     }
@@ -288,7 +302,7 @@ async function getAdminInfo() {
     try {
         const res = await fetch(HOST + "/admin/info", {headers: {token: adminToken}});
         const data = await res.json();
-        show(document.getElementById('infoResult'), data, data.code === 1);
+        show(document.getElementById('infoResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('infoResult'), {error: e.message}, false);
     }
@@ -299,9 +313,25 @@ async function getUserInfo() {
     try {
         const res = await fetch(HOST + "/user/info", {headers: {token: userToken}});
         const data = await res.json();
-        show(document.getElementById('infoResult'), data, data.code === 1);
+        show(document.getElementById('infoResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('infoResult'), {error: e.message}, false);
+    }
+}
+
+// 按ID查账号
+async function getById() {
+    if (!adminToken) {
+        show(document.getElementById('getByIdResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    const id = document.getElementById('queryId').value;
+    try {
+        const res = await fetch(HOST + "/admin/employee/" + id, {headers: {token: adminToken}});
+        const data = await res.json();
+        show(document.getElementById('getByIdResult'), data, data.code === 200);
+    } catch (e) {
+        show(document.getElementById('getByIdResult'), {error: e.message}, false);
     }
 }
 </script>
