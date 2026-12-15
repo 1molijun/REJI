@@ -15,6 +15,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -86,6 +88,30 @@ public class EmployeeService {
             e.setPassword(null);
         }
         return e;
+    }
+
+    /**
+     * 带可选条件的列表查询。
+     * name 为空不按名字过滤，status 为空不按状态过滤，四种组合都能查。
+     * 返回前把密码清掉，不暴露给前端。
+     */
+    public List<Employee> list(String name, Integer status) {
+        List<Employee> list = employeeMapper.list(name, status);
+        for (Employee e : list) {
+            e.setPassword(null);
+        }
+        return list;
+    }
+
+    /**
+     * 批量停用：把给定 id 列表的账号 status 全部改为 0。
+     * 空列表直接抛业务异常，避免拼出 update ... where id in () 这种非法 SQL。
+     */
+    public void batchDisable(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("请选择要停用的账号");
+        }
+        employeeMapper.batchDisable(ids);
     }
 
     public void save(Employee employee) {

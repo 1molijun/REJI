@@ -34,6 +34,11 @@
         .pwd-strength.strong { color: #52c41a; }
         .alert { padding: 10px 15px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; }
         .alert.info { background: #e6f7ff; border: 1px solid #91d5ff; color: #1890ff; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+        th { background: #fafafa; }
+        tr.disabled { color: #999; text-decoration: line-through; }
+        .checkbox-cell { width: 30px; text-align: center; }
     </style>
 </head>
 <body>
@@ -46,6 +51,8 @@
         <div class="tab" onclick="switchTab('changePwd')">修改密码</div>
         <div class="tab" onclick="switchTab('info')">查看登录信息</div>
         <div class="tab" onclick="switchTab('getById')">按ID查账号</div>
+        <div class="tab" onclick="switchTab('list')">员工列表</div>
+        <div class="tab" onclick="switchTab('disable')">批量停用</div>
     </div>
 
     <!-- 管理端登录 -->
@@ -146,6 +153,31 @@
         <div id="getByIdResult" class="result">输入ID点查询，不存在的ID返回data=null...</div>
     </div>
 
+    <!-- 员工列表（带可选条件） -->
+    <div id="panel-list" class="panel">
+        <div class="alert info">需要先在「管理端登录」拿到 token。name 和 status 都留空=查全部，四种组合都能查</div>
+        <div class="row">
+            <div class="form-group">
+                <label>姓名（模糊查，留空=不按名字过滤）</label>
+                <input id="listName" placeholder="如 张">
+            </div>
+            <div class="form-group">
+                <label>状态（留空=全部，1=启用，0=停用）</label>
+                <input id="listStatus" placeholder="留空 / 0 / 1">
+            </div>
+            <button onclick="listEmployees()">查询</button>
+        </div>
+        <div id="listResult" class="result">点查询查看员工列表...</div>
+    </div>
+
+    <!-- 批量停用 -->
+    <div id="panel-disable" class="panel">
+        <div class="alert info">需要先在「管理端登录」拿到 token。先加载列表，勾选后点批量停用</div>
+        <button onclick="loadDisableList()">加载员工列表</button>
+        <button onclick="batchDisable()" style="background:#ff4d4f">批量停用选中</button>
+        <div id="disableResult" class="result">先加载列表，勾选要停用的账号...</div>
+    </div>
+
     <div id="tokenBox" class="token-box" style="display:none">
         <b>当前 Token：</b><span id="tokenText"></span>
     </div>
@@ -157,7 +189,7 @@ let adminToken = "", userToken = "";
 const SPECIAL = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~";
 
 function switchTab(name) {
-    const tabs = ['admin','user','addEmp','changePwd','info','getById'];
+    const tabs = ['admin','user','addEmp','changePwd','info','getById','list','disable'];
     document.querySelectorAll('.tab').forEach((t, i) => {
         t.classList.toggle('active', tabs[i] === name);
     });
@@ -319,7 +351,7 @@ async function getUserInfo() {
     }
 }
 
-// 按ID查账号
+// 按ID查账号（复数路径 /admin/employees/{id}）
 async function getById() {
     if (!adminToken) {
         show(document.getElementById('getByIdResult'), {error: "请先在「管理端登录」拿到 token"}, false);
@@ -327,11 +359,104 @@ async function getById() {
     }
     const id = document.getElementById('queryId').value;
     try {
-        const res = await fetch(HOST + "/admin/employee/" + id, {headers: {token: adminToken}});
+        const res = await fetch(HOST + "/admin/employees/" + id, {headers: {token: adminToken}});
         const data = await res.json();
         show(document.getElementById('getByIdResult'), data, data.code === 200);
     } catch (e) {
         show(document.getElementById('getByIdResult'), {error: e.message}, false);
+    }
+}
+
+// 员工列表（带可选条件）
+async function listEmployees() {
+    if (!adminToken) {
+        show(document.getElementById('listResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    const name = document.getElementById('listName').value.trim();
+    const status = document.getElementById('listStatus').value.trim();
+    let url = HOST + "/admin/employees?";
+    const params = [];
+    if (name) params.push("name=" + encodeURIComponent(name));
+    if (status) params.push("status=" + status);
+    url += params.join("&");
+    try {
+        const res = await fetch(url, {headers: {token: adminToken}});
+        const data = await res.json();
+        if (data.code === 200 && Array.isArray(data.data)) {
+            let html = '<table><tr><th>ID</th><th>账号</th><th>姓名</th><th>手机号</th><th>角色</th><th>状态</th></tr>';
+            for (const e of data.data) {
+                const disabled = e.status === 0;
+                html += '<tr class="' + (disabled ? 'disabled' : '') + '">';
+                html += '<td>' + e.id + '</td><td>' + e.username + '</td><td>' + (e.name||'') + '</td>';
+                html += '<td>' + (e.phone||'') + '</td><td>' + (e.role||'') + '</td>';
+                html += '<td>' + (disabled ? '停用' : '启用') + '</td></tr>';
+            }
+            html += '</table>';
+            const el = document.getElementById('listResult');
+            el.className = 'result ok';
+            el.innerHTML = '共 ' + data.data.length + ' 条<br>' + html;
+        } else {
+            show(document.getElementById('listResult'), data, data.code === 200);
+        }
+    } catch (e) {
+        show(document.getElementById('listResult'), {error: e.message}, false);
+    }
+}
+
+// 加载员工列表到批量停用面板（带勾选框）
+async function loadDisableList() {
+    if (!adminToken) {
+        show(document.getElementById('disableResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    try {
+        const res = await fetch(HOST + "/admin/employees", {headers: {token: adminToken}});
+        const data = await res.json();
+        if (data.code === 200 && Array.isArray(data.data)) {
+            let html = '<table><tr><th>勾选</th><th>ID</th><th>账号</th><th>姓名</th><th>状态</th></tr>';
+            for (const e of data.data) {
+                const disabled = e.status === 0;
+                html += '<tr class="' + (disabled ? 'disabled' : '') + '">';
+                html += '<td class="checkbox-cell"><input type="checkbox" value="' + e.id + '" ' + (disabled ? 'disabled' : '') + '></td>';
+                html += '<td>' + e.id + '</td><td>' + e.username + '</td><td>' + (e.name||'') + '</td>';
+                html += '<td>' + (disabled ? '停用' : '启用') + '</td></tr>';
+            }
+            html += '</table>';
+            const el = document.getElementById('disableResult');
+            el.className = 'result ok';
+            el.innerHTML = '勾选要停用的账号（已停用的不可选）<br>' + html;
+        } else {
+            show(document.getElementById('disableResult'), data, data.code === 200);
+        }
+    } catch (e) {
+        show(document.getElementById('disableResult'), {error: e.message}, false);
+    }
+}
+
+// 批量停用
+async function batchDisable() {
+    if (!adminToken) {
+        show(document.getElementById('disableResult'), {error: "请先在「管理端登录」拿到 token"}, false);
+        return;
+    }
+    const checkboxes = document.querySelectorAll('#disableResult input[type=checkbox]:checked');
+    const ids = Array.from(checkboxes).map(cb => parseInt(cb.value));
+    if (ids.length === 0) {
+        show(document.getElementById('disableResult'), {error: "请先勾选要停用的账号"}, false);
+        return;
+    }
+    try {
+        const res = await fetch(HOST + "/admin/employees/disable", {
+            method: "PUT",
+            headers: {"Content-Type": "application/json", "token": adminToken},
+            body: JSON.stringify(ids)
+        });
+        const data = await res.json();
+        show(document.getElementById('disableResult'), data, data.code === 200);
+        if (data.code === 200) loadDisableList();
+    } catch (e) {
+        show(document.getElementById('disableResult'), {error: e.message}, false);
     }
 }
 </script>

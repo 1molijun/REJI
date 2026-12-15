@@ -49,4 +49,40 @@
         where username = #{username}
         <if test="excludeId != null">and id != #{excludeId}</if>
     </select>
+
+    <!--
+      带可选条件的列表查询。
+      四种组合：
+        1. name 和 status 都为空 → 查全部
+        2. 只有 name → 按姓名模糊匹配
+        3. 只有 status → 按状态精确匹配
+        4. 两个都有 → 同时按姓名和状态过滤
+      <where> 标签会自动处理 AND 前缀和空 where 的情况。
+      CONCAT('%', #{name}, '%') 做 LIKE 模糊查询，name 为 null 时 <if> 不拼这条。
+    -->
+    <select id="list" resultType="com.shiguang.takeout.entity.Employee">
+        select * from employee
+        <where>
+            <if test="name != null and name != ''">
+                and name like concat('%', #{name}, '%')
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+        order by id desc
+    </select>
+
+    <!--
+      批量停用：用 <foreach> 把 id 列表展开成 (1,2,3) 的形式。
+      collection="ids" 对应 @Param("ids")，open/close/item 分别是前缀/后缀/单项变量名。
+      只更新 status 和 update_time，不动其他字段。
+    -->
+    <update id="batchDisable">
+        update employee set status = 0, update_time = now()
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
 </mapper>

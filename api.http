@@ -180,3 +180,47 @@ token: {{userToken}}
 # 期望：code=401
 GET {{host}}/user/info
 token: {{adminToken}}
+
+####################################################################
+#  第13周作业：接口开发（二）
+#  3 条正常路径 + 2 条忽略的边界情况
+####################################################################
+
+### 18. [正常] 按编号查账号 —— GET /admin/employees/{id}
+# 期望：code=200，data 里是 id=1 的账号信息（密码字段为 null）
+GET {{host}}/admin/employees/1
+token: {{adminToken}}
+
+
+### 19. [正常] 带可选条件列表 —— GET /admin/employees?name=&status=
+# 期望：code=200，返回全部账号列表
+# 四种组合：不传参数=查全部，只传name=模糊查，只传status=按状态，两个都传=同时过滤
+GET {{host}}/admin/employees?name=&status=
+token: {{adminToken}}
+
+
+### 20. [正常] 批量停用 —— PUT /admin/employees/disable
+# 期望：code=200，msg=批量停用成功
+# 请求体是 id 数组，把这些账号 status 改为 0
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[2, 3]
+
+
+### 21. [忽略] 按编号查账号 —— id 不存在
+# 期望：code=200，data=null（不是抛异常，不是 500）
+# ★ 坑：id 不存在时 service 返回 null，Result.success(null) 的 data 就是 null
+GET {{host}}/admin/employees/99999
+token: {{adminToken}}
+
+
+### 22. [忽略] 批量停用 —— 空数组
+# 期望：code=500，msg=请选择要停用的账号
+# ★ 坑：空数组不能直接传给 SQL，否则会拼出 where id in () 语法错误，service 里先拦住
+PUT {{host}}/admin/employees/disable
+Content-Type: application/json
+token: {{adminToken}}
+
+[]
